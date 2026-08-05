@@ -174,50 +174,35 @@
   background-position: center;
 }
 
-/* Enhanced glossy skeuomorphic components with better backgrounds */
+/* Frutiger Aero surfaces — glossy skeuomorphic panels */
 .theme-frutiger-aero nav,
+.theme-frutiger-aero .card,
 .theme-frutiger-aero button,
 .theme-frutiger-aero [role="dialog"] {
   backdrop-filter: blur(30px) saturate(150%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%) !important;
-  box-shadow: 
-    0 8px 32px rgba(31, 38, 135, 0.15), 
-    inset 0 1px 0 rgba(255, 255, 255, 0.9), 
-    inset 0 -1px 0 rgba(0, 0, 0, 0.05), 
-    0 0 0 1px rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.theme-frutiger-aero .card {
-  /* Reduced blur for performance */
-  backdrop-filter: blur(10px) saturate(150%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.85) 100%) !important;
-  box-shadow: 
-    0 8px 32px rgba(31, 38, 135, 0.15), 
-    inset 0 1px 0 rgba(255, 255, 255, 0.9), 
-    inset 0 -1px 0 rgba(0, 0, 0, 0.05), 
-    0 0 0 1px rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0
+    rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 .theme-frutiger-aero button {
   background: linear-gradient(
     180deg,
-    rgba(235, 250, 255, 1) 0%,
-    rgba(200, 240, 255, 1) 49%,
-    rgba(160, 220, 255, 1) 50%,
-    rgba(180, 230, 255, 1) 100%
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(240, 248, 255, 0.9) 50%,
+    rgba(220, 240, 255, 0.85) 100%
   ) !important;
   color: #005580 !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
-  position: relative;
-  overflow: hidden;
   border: 1px solid #80c0e0 !important;
   box-shadow: 
     0 2px 4px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     inset 0 -1px 0 rgba(0, 80, 120, 0.1) !important;
   transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
 }
 
 .theme-frutiger-aero button:hover {
@@ -239,15 +224,15 @@
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1) !important;
 }
 
-/* Enhanced shine effect for Frutiger Aero buttons */
+/* Shine highlight across the top half of the button */
 .theme-frutiger-aero button::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 45%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.2) 100%);
+  height: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, transparent 100%);
   border-radius: inherit;
   opacity: 0.8;
 }
@@ -259,7 +244,7 @@
   left: -50%;
   width: 200%;
   height: 200%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, transparent 60%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, transparent 70%);
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
@@ -297,38 +282,20 @@
   background-position: center;
 }
 
-/* Enhanced natural components with better backgrounds */
+/* Frutiger Eco surfaces — soft natural panels */
 .theme-frutiger-eco nav,
+.theme-frutiger-eco .card,
 .theme-frutiger-eco button,
 .theme-frutiger-eco [role="dialog"] {
   backdrop-filter: blur(20px);
   background: rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 
-    0 4px 20px rgba(46, 125, 50, 0.15), 
-    inset 0 1px 0 rgba(255, 255, 255, 0.8), 
-    0 0 0 1px rgba(139, 195, 74, 0.2);
-  border: 1px solid rgba(139, 195, 74, 0.3);
-}
-
-.theme-frutiger-eco .card {
-  /* Reduced blur for performance */
-  backdrop-filter: blur(5px);
-  background: rgba(255, 255, 255, 0.95) !important;
-  box-shadow: 
-    0 4px 20px rgba(46, 125, 50, 0.15), 
-    inset 0 1px 0 rgba(255, 255, 255, 0.8), 
-    0 0 0 1px rgba(139, 195, 74, 0.2);
+  box-shadow: 0 4px 20px rgba(46, 125, 50, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px
+    rgba(139, 195, 74, 0.2);
   border: 1px solid rgba(139, 195, 74, 0.3);
 }
 
 .theme-frutiger-eco button {
-  background: linear-gradient(
-    180deg,
-    rgba(245, 255, 240, 1) 0%,
-    rgba(220, 250, 210, 1) 49%,
-    rgba(180, 230, 160, 1) 50%,
-    rgba(200, 240, 180, 1) 100%
-  ) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(245, 255, 250, 0.9)) !important;
   color: #2e5c18 !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
   border: 1px solid #8bc34a !important;
@@ -347,15 +314,13 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
 
-/* Add organic texture overlay for Frutiger Eco */
+/* Organic texture overlays */
 .theme-frutiger-eco button::before {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   height: 45%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.1) 100%);
+  background: radial-gradient(circle at 30% 50%, rgba(139, 195, 74, 0.1) 0%, transparent 50%);
   border-radius: inherit;
 }
 
@@ -366,109 +331,6 @@
   background: radial-gradient(circle at 30% 50%, rgba(139, 195, 74, 0.1) 0%, transparent 50%);
   border-radius: inherit;
   pointer-events: none;
-}
-
-/* Enhanced glossy skeuomorphic components with better backgrounds */
-.theme-frutiger-aero nav,
-.theme-frutiger-aero .card,
-.theme-frutiger-aero button,
-.theme-frutiger-aero [role="dialog"] {
-  backdrop-filter: blur(30px) saturate(150%);
-  background: rgba(255, 255, 255, 0.85) !important;
-  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0
-    rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-.theme-frutiger-aero button {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(240, 248, 255, 0.9) 50%,
-    rgba(220, 240, 255, 0.85) 100%
-  ) !important;
-  position: relative;
-  overflow: hidden;
-}
-
-/* Enhanced shine effect for Frutiger Aero buttons */
-.theme-frutiger-aero button::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, transparent 100%);
-  border-radius: inherit;
-}
-
-.theme-frutiger-aero button::after {
-  content: "";
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.theme-frutiger-aero button:hover::after {
-  opacity: 1;
-}
-
-/* Frutiger Eco Theme - natural, organic design with background */
-.theme-frutiger-eco {
-  --background: oklch(0.96 0.03 130);
-  --foreground: oklch(0.25 0.05 140);
-  --card: oklch(0.98 0.02 120);
-  --card-foreground: oklch(0.25 0.05 140);
-  --popover: oklch(0.98 0.02 120);
-  --popover-foreground: oklch(0.25 0.05 140);
-  --primary: oklch(0.5 0.15 140);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.65 0.12 100);
-  --secondary-foreground: oklch(1 0 0);
-  --muted: oklch(0.9 0.03 130);
-  --muted-foreground: oklch(0.5 0.05 140);
-  --accent: oklch(0.7 0.15 160);
-  --accent-foreground: oklch(0.15 0 0);
-  --destructive: oklch(0.5 0.15 40);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.8 0.05 130);
-  --input: oklch(0.98 0.02 120);
-  --ring: oklch(0.5 0.15 140);
-  --radius: 1.25rem;
-  background-image: url("https://pub-699441ce0cfb40449cc458823a3f1ed2.r2.dev/art-portfolio/backgrounds/frutiger-eco-bg.webp");
-  background-size: cover;
-  background-attachment: fixed;
-  background-position: center;
-}
-
-/* Enhanced natural components with better backgrounds */
-.theme-frutiger-eco nav,
-.theme-frutiger-eco .card,
-.theme-frutiger-eco button {
-  backdrop-filter: blur(20px);
-  background: rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 0 4px 20px rgba(46, 125, 50, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px
-    rgba(139, 195, 74, 0.2);
-  border: 1px solid rgba(139, 195, 74, 0.3);
-}
-
-.theme-frutiger-eco button {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(245, 255, 250, 0.9)) !important;
-}
-
-/* Add organic texture overlay for Frutiger Eco */
-.theme-frutiger-eco button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 30% 50%, rgba(139, 195, 74, 0.1) 0%, transparent 50%);
-  border-radius: inherit;
 }
 
 /* macOS Theme - sleek, minimalist design with background */
@@ -695,21 +557,6 @@
   transform: translateY(-2px);
 }
 
-/* Add animated neon glow effect */
-@keyframes neon-glow {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 5px rgba(255, 0, 255, 0.8)) drop-shadow(0 0 10px rgba(0, 255, 255, 0.6));
-  }
-  50% {
-    filter: drop-shadow(0 0 10px rgba(255, 0, 255, 1)) drop-shadow(0 0 20px rgba(0, 255, 255, 0.8));
-  }
-}
-
-.theme-vaporwave button {
-  /* animation: neon-glow 2s ease-in-out infinite; */
-}
-
 @layer base {
   * {
     @apply border-border;
@@ -719,22 +566,26 @@
   }
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
+/* Journey timeline entrance — matches the previous JS-driven stagger exactly. */
+@keyframes timeline-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
   }
-  50% {
-    opacity: 0.8;
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
+.timeline-item {
+  opacity: 0;
+  animation: timeline-enter 0.8s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-item {
+    opacity: 1;
+    animation: none;
   }
 }
