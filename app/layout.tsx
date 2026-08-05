@@ -10,7 +10,7 @@ import "./globals.css"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" })
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://art-portfolio.vercel.app"
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://artmcportfolio.vercel.app"
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

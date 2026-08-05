@@ -14,11 +14,12 @@ export const ADMIN_HINT_COOKIE = "admin_ui"
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 days
 
 /**
- * The signing key. AUTH_SECRET is preferred; the admin password is used as a
- * fallback so the app keeps working without adding a second env var.
+ * Session tokens are signed with the admin password — one secret to manage.
+ * Changing the password therefore invalidates every existing session, which is
+ * the behaviour you want from a password change anyway.
  */
 function signingKey(): string {
-  return process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || ""
+  return process.env.ADMIN_PASSWORD || ""
 }
 
 function sign(payload: string): string {
