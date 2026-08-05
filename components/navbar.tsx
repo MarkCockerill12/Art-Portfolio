@@ -4,8 +4,29 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ThemeSelector } from "@/components/theme-selector"
-import { Instagram, Home, Clock, Users } from "lucide-react"
+import { Home, Clock, Users } from "lucide-react"
 import { useKonami } from "@/lib/konami-context"
+
+// lucide-react v1 dropped brand marks, so the Instagram glyph is inlined
+// in the same 24px stroke style as the rest of the icon set.
+function Instagram({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  )
+}
 
 export function Navbar() {
   const pathname = usePathname()
