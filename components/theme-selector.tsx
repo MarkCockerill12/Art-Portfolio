@@ -5,18 +5,7 @@ import { useTheme } from "@/lib/theme-context"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Palette } from "lucide-react"
-import type { Theme } from "@/lib/types"
-
-const themes: { value: Theme; label: string; emoji: string }[] = [
-  { value: "light", label: "Light Mode", emoji: "☀️" },
-  { value: "dark", label: "Dark Mode", emoji: "🌙" },
-  { value: "windowsxp", label: "Windows XP", emoji: "💻" },
-  { value: "frutiger-aero", label: "Frutiger Aero", emoji: "💎" },
-  { value: "frutiger-eco", label: "Frutiger Eco", emoji: "🌿" },
-  { value: "macos", label: "macOS", emoji: "🍎" },
-  { value: "gameboy", label: "Game Boy", emoji: "🎮" },
-  { value: "vaporwave", label: "Vaporwave", emoji: "🌴" },
-]
+import { THEMES } from "@/lib/types"
 
 export function ThemeSelector() {
   const { theme, setTheme } = useTheme()
@@ -60,7 +49,7 @@ export function ThemeSelector() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          {themes.map((t) => (
+          {THEMES.map((t) => (
             <DropdownMenuItem
               key={t.value}
               onClick={() => setTheme(t.value)}
