@@ -101,28 +101,35 @@ export default async function JourneyPage() {
 
         {/* Stats — one compact row, derived live from the gallery catalog */}
         {stats.total > 0 && (
-          <Card className="mb-12 max-w-3xl mx-auto p-4">
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium">Pieces made</p>
-                <p className="text-2xl font-semibold leading-tight">{stats.total}</p>
+          <Card className="mb-12 mx-auto w-fit max-w-full px-5 py-4 overflow-x-auto">
+            {/* items-stretch + justify-between puts every label on one line and
+                every value on the baseline, whatever each block's natural height. */}
+            <div className="flex items-stretch gap-5 sm:gap-7">
+              <div className="flex flex-col justify-between">
+                <p className="text-[11px] text-muted-foreground font-medium whitespace-nowrap">Pieces made</p>
+                <p className="text-3xl font-semibold leading-none tabular-nums">{stats.total}</p>
               </div>
 
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium">Hours logged</p>
-                <p className="text-2xl font-semibold leading-tight">{stats.hours}</p>
+              <div className="w-px bg-border shrink-0" />
+
+              <div className="flex flex-col justify-between">
+                <p className="text-[11px] text-muted-foreground font-medium whitespace-nowrap">Hours logged</p>
+                <p className="text-3xl font-semibold leading-none tabular-nums">{stats.hours}</p>
               </div>
+
+              <div className="w-px bg-border shrink-0" />
 
               {/* Pieces per year — one series, so the counts on the caps stand in for an axis */}
-              <div className="flex-1 min-w-[200px]">
-                <p className="text-[11px] text-muted-foreground font-medium mb-1.5">Pieces per year</p>
-                <div className="flex items-end justify-between gap-2 h-14">
+              <div className="flex flex-col justify-between gap-2">
+                <p className="text-[11px] text-muted-foreground font-medium whitespace-nowrap">Pieces per year</p>
+                <div className="flex items-end gap-2 h-14">
                   {stats.years.map(([year, count]) => (
-                    <div key={year} className="flex-1 flex flex-col items-center gap-0.5 h-full justify-end">
+                    <div key={year} className="w-9 flex flex-col items-center gap-1 h-full justify-end">
                       <span className="text-[10px] font-semibold tabular-nums leading-none">{count}</span>
                       <div
-                        className="w-full max-w-[18px] bg-primary rounded-t hover:opacity-80 transition-opacity"
-                        style={{ height: `${(count / maxYear) * 100}%` }}
+                        className="w-full bg-primary rounded-t-sm hover:opacity-80 transition-opacity"
+                        // Floor keeps a lean year from collapsing into an invisible sliver.
+                        style={{ height: `${Math.max(12, (count / maxYear) * 100)}%` }}
                         title={`${year}: ${count} pieces`}
                       />
                       <span className="text-[10px] text-muted-foreground tabular-nums leading-none">{year}</span>
