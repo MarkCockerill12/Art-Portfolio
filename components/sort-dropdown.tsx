@@ -11,22 +11,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ArrowUpDown } from "lucide-react"
-
-export type SortOption = "date-desc" | "date-asc" | "title-asc" | "title-desc"
+import type { SortOption } from "@/lib/types"
 
 interface SortDropdownProps {
   sortBy: SortOption
   onSortChange: (sort: SortOption) => void
 }
 
-export function SortDropdown({ sortBy, onSortChange }: SortDropdownProps) {
-  const sortLabels: Record<SortOption, string> = {
-    "date-desc": "Newest First",
-    "date-asc": "Oldest First",
-    "title-asc": "Title (A-Z)",
-    "title-desc": "Title (Z-A)",
-  }
+const sortLabels: Record<SortOption, string> = {
+  "date-desc": "Newest First",
+  "date-asc": "Oldest First",
+  "title-asc": "Title (A-Z)",
+  "title-desc": "Title (Z-A)",
+}
 
+export function SortDropdown({ sortBy, onSortChange }: SortDropdownProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

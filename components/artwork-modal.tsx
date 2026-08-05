@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import Image from "next/image"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Artwork } from "@/lib/types"
+import { ArtworkEditForm } from "@/components/artwork-edit-form"
+import type { Artwork } from "@/lib/types"
 import { 
   ZoomIn, 
   ZoomOut, 
@@ -20,20 +21,6 @@ import {
   Clock,
   Pencil
 } from "lucide-react"
-
-// Types of Software and Genre based on lib/types.ts
-const SOFTWARE_OPTIONS = ["Procreate", "Blender", "Krita", "Sketchbook", "Gale", "Other"]
-const GENRE_OPTIONS = [
-  "Character Design",
-  "Environment",
-  "Concept Art",
-  "Fan Art",
-  "Original",
-  "Study",
-  "Illustration",
-  "Sketch",
-  "Pixel Art",
-]
 
 interface ArtworkModalProps {
   artwork: Artwork | null
@@ -53,63 +40,40 @@ export function ArtworkModal({
   const [showSpotlight, setShowSpotlight] = useState(false)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const [zoomLevel, setZoomLevel] = useState(1)
-  const [showVideo, setShowVideo] = useState(false)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const [isHighQualityLoaded, setIsHighQualityLoaded] = useState(false)
-  
-  // Edit Mode states
   const [isEditing, setIsEditing] = useState(false)
-  const [editTitle, setEditTitle] = useState("")
-  const [editDesc, setEditDesc] = useState("")
-  const [editDate, setEditDate] = useState("")
-  const [editSoftware, setEditSoftware] = useState("Krita")
-  const [editGenre, setEditGenre] = useState("Original")
-  const [editIsDigital, setEditIsDigital] = useState(true)
-  const [editIsFavorite, setEditIsFavorite] = useState(false)
-  const [editIsCollab, setEditIsCollab] = useState(false)
-  const [editIsSecret, setEditIsSecret] = useState(false)
-  const [editTimeTaken, setEditTimeTaken] = useState("")
-  const [isSaving, setIsSaving] = useState(false)
-  const [editError, setEditError] = useState("")
-  
-  const imageRef = useRef<HTMLDivElement>(null)
-  const spotlightRef = useRef<HTMLDivElement>(null)
+
   const dragStartRef = useRef({ x: 0, y: 0 })
-  
-  const lastArtworkRef = useRef<Artwork | null>(artwork)
-  if (artwork) {
-    lastArtworkRef.current = artwork
-  }
-  const displayArtwork = artwork || lastArtworkRef.current
+
+  // Keep rendering the last artwork while the close animation plays.
+  const [lastArtwork, setLastArtwork] = useState<Artwork | null>(artwork)
+  if (artwork && artwork !== lastArtwork) setLastArtwork(artwork)
+  const displayArtwork = artwork ?? lastArtwork
 
   // Merge main image with extra gallery images
-  const allImages = displayArtwork 
-    ? [displayArtwork.image, ...(displayArtwork.images || [])] 
-    : [];
+  const allImages = displayArtwork ? [displayArtwork.image, ...(displayArtwork.images || [])] : []
 
   const hasMultipleImages = allImages.length > 1
   const hasVideo = !!displayArtwork?.videoUrl
 
   // Thumbnail for blur-up effect
-  const currentThumbnail = currentImageIndex === 0 ? displayArtwork?.thumbnail : undefined;
+  const currentThumbnail = currentImageIndex === 0 ? displayArtwork?.thumbnail : undefined
 
-  // Initialize edit form values
-  useEffect(() => {
-    if (displayArtwork) {
-      setEditTitle(displayArtwork.title)
-      setEditDesc(displayArtwork.description)
-      setEditDate(displayArtwork.date)
-      setEditSoftware(displayArtwork.software || "Krita")
-      setEditGenre(displayArtwork.genre || "Original")
-      setEditIsDigital(displayArtwork.isDigital)
-      setEditIsFavorite(displayArtwork.isFavorite)
-      setEditIsCollab(displayArtwork.isCollab || false)
-      setEditIsSecret(displayArtwork.isSecret || false)
-      setEditTimeTaken(displayArtwork.timeTaken || "")
+  // Viewer state is reset on close (every close path funnels through here)
+  // rather than in an effect that fires after the fact.
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setShowSpotlight(false)
+      setCurrentImageIndex(0)
+      setZoomLevel(1)
+      setPan({ x: 0, y: 0 })
+      setIsEditing(false)
+      setIsHighQualityLoaded(false)
     }
-    setEditError("")
-  }, [displayArtwork, isEditing])
+    onOpenChange(nextOpen)
+  }
 
   const handleCelebrate = async () => {
     const confetti = (await import("canvas-confetti")).default
@@ -157,15 +121,15 @@ export function ArtworkModal({
     setShowSpotlight(true)
   }
 
-  const handlePrevImage = () => {
-    setCurrentImageIndex((prev) => (prev === 0 ? allImages.length - 1 : prev - 1))
-    setShowVideo(false)
+  // Each navigation restarts the blur-up crossfade for the incoming image.
+  const goToImage = (next: (prev: number) => number) => {
+    setCurrentImageIndex(next)
+    setIsHighQualityLoaded(false)
   }
 
-  const handleNextImage = () => {
-    setCurrentImageIndex((prev) => (prev === allImages.length - 1 ? 0 : prev + 1))
-    setShowVideo(false)
-  }
+  const handlePrevImage = () => goToImage((prev) => (prev === 0 ? allImages.length - 1 : prev - 1))
+
+  const handleNextImage = () => goToImage((prev) => (prev === allImages.length - 1 ? 0 : prev + 1))
 
   const handleZoomChange = (value: number[]) => {
     const newZoom = value[0]
@@ -191,73 +155,20 @@ export function ArtworkModal({
     setPan({ x: newX, y: newY })
   }
 
-  const handleMouseUp = (e: React.MouseEvent) => {
-    setIsDragging(false)
+  const handleMouseUp = () => setIsDragging(false)
+
+  const handleSaved = () => {
+    setIsEditing(false)
+    onArtworkUpdated?.()
   }
 
-  // Handle Save changes PUT request
-  const handleSaveChanges = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!displayArtwork) return
-    setIsSaving(true)
-    setEditError("")
-
-    try {
-      const updatedArtwork: Artwork = {
-        ...displayArtwork,
-        title: editTitle,
-        description: editDesc,
-        date: editDate,
-        software: editSoftware as any,
-        genre: editGenre as any,
-        isDigital: editIsDigital,
-        isFavorite: editIsFavorite,
-        isCollab: editIsCollab,
-        isSecret: editIsSecret,
-        timeTaken: editTimeTaken || undefined,
-      }
-
-      const res = await fetch("/api/artworks", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ updatedArtwork }),
-      })
-
-      if (res.ok) {
-        setIsEditing(false)
-        onArtworkUpdated?.()
-        // Celebrate success
-        const confetti = (await import("canvas-confetti")).default
-        confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } })
-      } else {
-        const data = await res.json()
-        setEditError(data.error || "Failed to update artwork")
-      }
-    } catch (err) {
-      setEditError("Failed to communicate with API server")
-    } finally {
-      setIsSaving(false)
-    }
+  const handleDeleted = () => {
+    handleOpenChange(false)
+    onArtworkUpdated?.()
   }
-
-  useEffect(() => {
-    if (!open) {
-      setShowSpotlight(false)
-      setCurrentImageIndex(0)
-      setZoomLevel(1)
-      setShowVideo(false)
-      setPan({ x: 0, y: 0 })
-      setIsEditing(false)
-    }
-    setIsHighQualityLoaded(false)
-  }, [open])
-
-  useEffect(() => {
-    setIsHighQualityLoaded(false)
-  }, [currentImageIndex])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       {displayArtwork && (
         <DialogContent
           showCloseButton={false}
@@ -271,7 +182,6 @@ export function ArtworkModal({
             <div className="relative bg-black/10 dark:bg-black/30 h-auto aspect-square lg:aspect-auto lg:h-full w-full shrink-0 flex items-center justify-center p-3 sm:p-6 lg:p-10 overflow-hidden group">
               {showSpotlight && (
                 <div
-                  ref={spotlightRef}
                   className="absolute inset-0 pointer-events-none z-40"
                   style={{
                     background:
@@ -282,7 +192,6 @@ export function ArtworkModal({
               )}
               
               <div
-                ref={imageRef}
                 className={`relative w-full h-full rounded-md overflow-hidden ${
                   hasVideo ? "" : zoomLevel > 1 ? (isDragging ? "cursor-grabbing" : "cursor-grab") : "cursor-default"
                 }`}
@@ -321,8 +230,9 @@ export function ArtworkModal({
                       <Image
                         key={`thumb-${currentImageIndex}`}
                         src={currentThumbnail}
-                        alt="Loading Preview"
+                        alt=""
                         fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1000px"
                         className={`object-contain transition-opacity duration-500 delay-300 ${
                           isHighQualityLoaded ? "opacity-0" : "opacity-100"
                         }`}
@@ -403,157 +313,13 @@ export function ArtworkModal({
 
             {/* Right column details / editing form */}
             {isEditing ? (
-              <div className="flex flex-col p-4 sm:p-6 lg:p-8 overflow-visible lg:overflow-y-auto flex-none lg:flex-1 lg:h-full bg-card">
-                <form onSubmit={handleSaveChanges} className="flex-1 space-y-4 flex flex-col justify-between">
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold">Edit Artwork Details</h3>
-                    
-                    {/* Title */}
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-muted-foreground">Title</label>
-                      <input
-                        type="text"
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                        className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary"
-                        required
-                      />
-                    </div>
-
-                    {/* Description */}
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-muted-foreground">Description</label>
-                      <textarea
-                        value={editDesc}
-                        onChange={(e) => setEditDesc(e.target.value)}
-                        rows={4}
-                        className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary resize-none leading-relaxed"
-                        required
-                      />
-                    </div>
-
-                    {/* Software & Genre */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-muted-foreground">Software</label>
-                        <select
-                          value={editSoftware}
-                          onChange={(e) => setEditSoftware(e.target.value)}
-                          className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary"
-                        >
-                          {SOFTWARE_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-muted-foreground">Genre</label>
-                        <select
-                          value={editGenre}
-                          onChange={(e) => setEditGenre(e.target.value)}
-                          className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary"
-                        >
-                          {GENRE_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Date & Time taken */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-muted-foreground">Date</label>
-                        <input
-                          type="text"
-                          value={editDate}
-                          onChange={(e) => setEditDate(e.target.value)}
-                          className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary"
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-muted-foreground">Time Taken</label>
-                        <input
-                          type="text"
-                          value={editTimeTaken}
-                          onChange={(e) => setEditTimeTaken(e.target.value)}
-                          className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground w-full focus:outline-none focus:ring-1 focus:ring-primary"
-                          placeholder="e.g. 5h 49m"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Checkbox settings flags */}
-                    <div className="grid grid-cols-2 gap-3 pt-2">
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={editIsDigital}
-                          onChange={(e) => setEditIsDigital(e.target.checked)}
-                          className="w-4 h-4 rounded border-border"
-                        />
-                        <span className="text-xs font-medium">Digital</span>
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={editIsFavorite}
-                          onChange={(e) => setEditIsFavorite(e.target.checked)}
-                          className="w-4 h-4 rounded border-border"
-                        />
-                        <span className="text-xs font-medium">Favorite</span>
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={editIsCollab}
-                          onChange={(e) => setEditIsCollab(e.target.checked)}
-                          className="w-4 h-4 rounded border-border"
-                        />
-                        <span className="text-xs font-medium">Collab</span>
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={editIsSecret}
-                          onChange={(e) => setEditIsSecret(e.target.checked)}
-                          className="w-4 h-4 rounded border-border"
-                        />
-                        <span className="text-xs font-medium">Secret (Easter Egg)</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {editError && (
-                    <p className="text-destructive text-xs font-semibold bg-destructive/10 p-2 rounded-lg text-center">
-                      ❌ {editError}
-                    </p>
-                  )}
-
-                  <div className="flex gap-2 pt-4">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setIsEditing(false)}
-                      className="flex-1 text-xs"
-                      disabled={isSaving}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      className="flex-1 text-xs font-semibold"
-                      disabled={isSaving}
-                    >
-                      {isSaving ? "Saving..." : "Save Changes"}
-                    </Button>
-                  </div>
-                </form>
-              </div>
+              <ArtworkEditForm
+                key={displayArtwork.id}
+                artwork={displayArtwork}
+                onCancel={() => setIsEditing(false)}
+                onSaved={handleSaved}
+                onDeleted={handleDeleted}
+              />
             ) : (
               <div className="flex flex-col p-4 sm:p-6 lg:p-8 overflow-visible lg:overflow-y-auto flex-none lg:flex-1 lg:h-full bg-card">
                 <div className="flex-1 space-y-3 sm:space-y-4 lg:space-y-6">
@@ -638,7 +404,7 @@ export function ArtworkModal({
               variant="ghost"
               size="icon"
               className="!absolute top-2 sm:top-3 lg:top-4 right-2 sm:right-3 lg:right-4 z-50 rounded-full bg-background/90 hover:bg-background shadow-xl h-10 w-10 sm:h-11 sm:w-11"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
             >
               <X className="w-5 h-5 sm:w-6 sm:h-6" />
               <span className="sr-only">Close</span>

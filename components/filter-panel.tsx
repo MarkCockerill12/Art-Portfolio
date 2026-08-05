@@ -12,38 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Filter, X, Check } from "lucide-react"
-import type { Artwork } from "@/lib/types"
+import { GENRE_OPTIONS, SOFTWARE_OPTIONS, type GalleryFilters } from "@/lib/types"
 
 interface FilterPanelProps {
-  filters: {
-    software: string[]
-    genre: string[]
-    isDigital: boolean | null
-    favoritesOnly: boolean
-  }
-  onFilterChange: (filters: any) => void
+  filters: GalleryFilters
+  onFilterChange: (filters: GalleryFilters) => void
 }
-
-const softwareOptions: NonNullable<Artwork["software"]>[] = [
-  "Procreate",
-  "Blender",
-  "Krita",
-  "Sketchbook",
-  "Gale",
-  "Other",
-]
-
-const genreOptions: NonNullable<Artwork["genre"]>[] = [
-  "Character Design",
-  "Environment",
-  "Concept Art",
-  "Fan Art",
-  "Original",
-  "Study",
-  "Illustration",
-  "Sketch",
-  "Pixel Art",
-]
 
 export function FilterPanel({ filters, onFilterChange }: FilterPanelProps) {
   const toggleSoftware = (software: string) => {
@@ -101,7 +75,7 @@ export function FilterPanel({ filters, onFilterChange }: FilterPanelProps) {
           <div className="space-y-1">
             <h4 className="font-semibold text-sm mb-3">Drawing Software</h4>
             <div className="space-y-2">
-              {softwareOptions.map((software) => (
+              {SOFTWARE_OPTIONS.map((software) => (
                 <label
                   key={software}
                   className="flex items-center gap-3 cursor-pointer hover:bg-accent/50 p-2 rounded-md transition-colors"
@@ -137,7 +111,7 @@ export function FilterPanel({ filters, onFilterChange }: FilterPanelProps) {
           <div className="space-y-1">
             <h4 className="font-semibold text-sm mb-3">Art Genre</h4>
             <div className="space-y-2">
-              {genreOptions.map((genre) => (
+              {GENRE_OPTIONS.map((genre) => (
                 <label
                   key={genre}
                   className="flex items-center gap-3 cursor-pointer hover:bg-accent/50 p-2 rounded-md transition-colors"

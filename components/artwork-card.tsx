@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { memo, useState } from "react"
 import Image from "next/image"
 import { Card } from "@/components/ui/card"
 import { Heart, Calendar, Palette, Clock } from "lucide-react"
@@ -10,28 +10,30 @@ import { cn } from "@/lib/utils"
 
 interface ArtworkCardProps {
   artwork: Artwork
-  onClick: () => void
+  /** Receives the artwork so the parent can pass a stable callback (keeps `memo` effective). */
+  onSelect: (artwork: Artwork) => void
   viewMode: "grid" | "timeline"
   priority?: boolean
 }
 
-export function ArtworkCard({ artwork, onClick, viewMode, priority = false }: ArtworkCardProps) {
+// Module-level formatters: created once instead of on every card render.
+const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" })
+const fullDate = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" })
+
+function ArtworkCardComponent({ artwork, onSelect, viewMode, priority = false }: ArtworkCardProps) {
   const [isHovering, setIsHovering] = useState(false)
   const [imageLoaded, setImageLoaded] = useState(false)
+  const handleClick = () => onSelect(artwork)
 
   // OPTIMIZATION: Always prefer the thumbnail for the card view
-  const displaySrc = artwork.thumbnail || artwork.image
+  const displaySrc = artwork.thumbnail || artwork.image || "/placeholder.svg"
 
   if (viewMode === "timeline") {
     return (
       <div className="flex flex-col md:flex-row gap-4 md:gap-6 group">
         <div className="flex flex-col items-center md:items-end min-w-[140px]">
           <Badge variant="outline" className="mb-2 text-xs bg-background/95 border-primary/20">
-            {new Date(artwork.date).toLocaleDateString("en-US", {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })}
+            {fullDate.format(new Date(artwork.date))}
           </Badge>
           <div className="hidden md:block w-px h-full bg-border relative">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-primary" />
@@ -40,18 +42,19 @@ export function ArtworkCard({ artwork, onClick, viewMode, priority = false }: Ar
 
         <Card
           className="flex-1 overflow-hidden cursor-pointer transition-[transform,shadow] duration-300 hover:shadow-lg hover:scale-[1.02] border-2 group"
-          onClick={onClick}
+          onClick={handleClick}
           onMouseEnter={() => setIsHovering(true)}
           onMouseLeave={() => setIsHovering(false)}
         >
           <div className="flex flex-col md:flex-row">
             <div className="relative w-full md:w-72 h-64 md:h-auto flex-shrink-0 bg-muted">
               {/* Always render Image as base layer */}
-                            <Image
-                src={displaySrc || "/placeholder.svg"}
+              <Image
+                src={displaySrc}
                 alt={artwork.title}
                 fill
                 priority={priority}
+                sizes="(max-width: 768px) 100vw, 288px"
                 className={cn(
                   "object-cover transition-opacity duration-500",
                   imageLoaded ? "opacity-100" : "opacity-0"
@@ -112,7 +115,7 @@ export function ArtworkCard({ artwork, onClick, viewMode, priority = false }: Ar
     <Card
       // Added 'group' here explicitly to ensure hover states propagate
       className="group overflow-hidden cursor-pointer transition-[transform,shadow] duration-300 hover:shadow-xl hover:scale-[1.03] hover:-translate-y-1 border-0 relative"
-      onClick={onClick}
+      onClick={handleClick}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
     >
@@ -123,6 +126,7 @@ export function ArtworkCard({ artwork, onClick, viewMode, priority = false }: Ar
           alt={artwork.title}
           fill
           priority={priority}
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
           className={cn(
             "object-cover transition-transform duration-500 group-hover:scale-110",
             imageLoaded ? "opacity-100" : "opacity-0",
@@ -177,10 +181,14 @@ export function ArtworkCard({ artwork, onClick, viewMode, priority = false }: Ar
           </div>
           <span className="text-sm text-muted-foreground flex items-center gap-2">
             <Calendar className="w-4 h-4" />
-            {new Date(artwork.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+            {monthYear.format(new Date(artwork.date))}
           </span>
         </div>
       </div>
     </Card>
   )
 }
+
+// Memoised: the virtualised grid re-renders on every scroll frame, and the
+// artwork objects are referentially stable between renders.
+export const ArtworkCard = memo(ArtworkCardComponent)
