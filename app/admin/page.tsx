@@ -1,26 +1,13 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Plus, LogOut, CheckCircle, Video, Image as ImageIcon } from "lucide-react"
-
-// Types of Software and Genre based on lib/types.ts
-const SOFTWARE_OPTIONS = ["Procreate", "Blender", "Krita", "Sketchbook", "Gale", "Other"]
-const GENRE_OPTIONS = [
-  "Character Design",
-  "Environment",
-  "Concept Art",
-  "Fan Art",
-  "Original",
-  "Study",
-  "Illustration",
-  "Sketch",
-  "Pixel Art",
-]
+import { Loader2, Plus, LogOut, CheckCircle, Video, Image as ImageIcon, X } from "lucide-react"
+import { uploadArtworkMedia } from "@/lib/upload"
+import { GENRE_OPTIONS, SOFTWARE_OPTIONS, type Genre, type Software } from "@/lib/types"
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null)
@@ -39,8 +26,8 @@ export default function AdminPage() {
       year: "numeric",
     })
   })
-  const [software, setSoftware] = useState("Krita")
-  const [genre, setGenre] = useState("Original")
+  const [software, setSoftware] = useState<Software>("Krita")
+  const [genre, setGenre] = useState<Genre>("Original")
   const [isDigital, setIsDigital] = useState(true)
   const [isFavorite, setIsFavorite] = useState(false)
   const [isCollab, setIsCollab] = useState(false)
@@ -49,29 +36,21 @@ export default function AdminPage() {
   
   const [mediaFile, setMediaFile] = useState<File | null>(null)
   const [mediaPreview, setMediaPreview] = useState<string | null>(null)
+  const [extraImages, setExtraImages] = useState<File[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle")
   const [uploadError, setUploadError] = useState("")
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const router = useRouter()
+  const extraInputRef = useRef<HTMLInputElement>(null)
 
   // 1. Check active session
   useEffect(() => {
-    async function checkAuth() {
-      try {
-        const res = await fetch("/api/auth")
-        if (res.ok) {
-          const data = await res.json()
-          setIsAuthenticated(data.authenticated)
-        } else {
-          setIsAuthenticated(false)
-        }
-      } catch (err) {
-        setIsAuthenticated(false)
-      }
-    }
-    checkAuth()
+    fetch("/api/auth")
+      .then((res) => res.json())
+      .then((data) => setIsAuthenticated(Boolean(data.authenticated)))
+      .catch(() => setIsAuthenticated(false))
   }, [])
 
   // 2. Perform authentication login
@@ -92,7 +71,7 @@ export default function AdminPage() {
         const data = await res.json()
         setAuthError(data.error || "Authentication failed")
       }
-    } catch (err) {
+    } catch {
       setAuthError("Failed to connect to authentication server")
     } finally {
       setIsAuthLoading(false)
@@ -110,120 +89,32 @@ export default function AdminPage() {
     }
   }
 
+  // Preview blob URLs are released when they are replaced and on unmount.
+  useEffect(() => {
+    if (!mediaPreview) return
+    return () => URL.revokeObjectURL(mediaPreview)
+  }, [mediaPreview])
+
   // Handle media selection
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
     setMediaFile(file)
-    if (mediaPreview) {
-      URL.revokeObjectURL(mediaPreview)
-    }
     setMediaPreview(URL.createObjectURL(file))
     setUploadStatus("idle")
   }
 
-  // Helper to convert Image File/Blob to WebP and optionally resize it (100% Client-Sided)
-  const processImageToWebp = (
-    imageFile: File | Blob,
-    quality: number,
-    maxWidth?: number
-  ): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image()
-      img.src = URL.createObjectURL(imageFile)
-      
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas")
-          let width = img.naturalWidth
-          let height = img.naturalHeight
 
-          if (maxWidth && width > maxWidth) {
-            const ratio = maxWidth / width
-            width = maxWidth
-            height = img.naturalHeight * ratio
-          }
-
-          canvas.width = width
-          canvas.height = height
-          
-          const ctx = canvas.getContext("2d")
-          if (!ctx) {
-            reject(new Error("Failed to get 2D canvas context"))
-            return
-          }
-          ctx.drawImage(img, 0, 0, width, height)
-          
-          canvas.toBlob(
-            (blob) => {
-              if (blob) {
-                resolve(blob)
-              } else {
-                reject(new Error("Canvas toBlob output is null"))
-              }
-              URL.revokeObjectURL(img.src)
-            },
-            "image/webp",
-            quality
-          )
-        } catch (err) {
-          reject(err)
-        }
-      }
-
-      img.onerror = () => {
-        reject(new Error("Failed to load image for processing"))
-      }
-    })
+  // Extra images shown in the modal carousel alongside the main piece.
+  const handleExtraImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setExtraImages(Array.from(e.target.files ?? []))
+    setUploadStatus("idle")
   }
 
-  // Extract a WebP preview frame from a video file using HTML5 Canvas (100% Client-Sided)
-  const extractVideoFrame = (videoFile: File): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const video = document.createElement("video")
-      video.preload = "auto"
-      video.muted = true
-      video.playsInline = true
-      video.src = URL.createObjectURL(videoFile)
-      
-      video.onloadeddata = () => {
-        // Seek to 0.5s to get a good preview frame
-        video.currentTime = 0.5
-      }
-
-      video.onseeked = () => {
-        try {
-          const canvas = document.createElement("canvas")
-          canvas.width = video.videoWidth
-          canvas.height = video.videoHeight
-          const ctx = canvas.getContext("2d")
-          if (!ctx) {
-            reject(new Error("Failed to get canvas context"))
-            return
-          }
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-          canvas.toBlob(
-            (blob) => {
-              if (blob) {
-                resolve(blob)
-              } else {
-                reject(new Error("Canvas toBlob failed"))
-              }
-              URL.revokeObjectURL(video.src)
-            },
-            "image/webp",
-            0.85
-          )
-        } catch (err) {
-          reject(err)
-        }
-      }
-
-      video.onerror = () => {
-        reject(new Error("Error loading video for frame capture"))
-      }
-    })
+  const removeExtraImage = (index: number) => {
+    setExtraImages((prev) => prev.filter((_, i) => i !== index))
+    if (extraInputRef.current) extraInputRef.current.value = ""
   }
 
   // Handle creation/submission of post
@@ -237,78 +128,59 @@ export default function AdminPage() {
     setIsUploading(true)
     setUploadStatus("processing")
     setUploadError("")
+    setProgress(null)
 
     try {
-      const formData = new FormData()
-      formData.append("title", title)
-      formData.append("description", description)
-      formData.append("date", date)
-      formData.append("software", software)
-      formData.append("genre", genre)
-      formData.append("isDigital", String(isDigital))
-      formData.append("isFavorite", String(isFavorite))
-      formData.append("isCollab", String(isCollab))
-      formData.append("isSecret", String(isSecret))
-      formData.append("timeTaken", timeTaken)
-
-      // Client-Side Image/Video formatting checks
-      if (mediaFile.type.startsWith("video/")) {
-        // 1. Append the raw video file
-        formData.append("file", mediaFile)
-
-        // 2. Extract full-size preview WebP from video on client side
-        const previewBlob = await extractVideoFrame(mediaFile)
-        const previewFile = new File([previewBlob], "preview.webp", { type: "image/webp" })
-        formData.append("previewFile", previewFile)
-
-        // 3. Extract WebP thumbnail from preview frame on client side
-        const thumbBlob = await processImageToWebp(previewBlob, 0.8, 1000)
-        const thumbFile = new File([thumbBlob], "thumb.webp", { type: "image/webp" })
-        formData.append("thumbnailFile", thumbFile)
-      } else {
-        // It's an image! Perform 100% client side WebP conversion
-        // 1. Convert to high-quality WebP full-size
-        const webpBlob = await processImageToWebp(mediaFile, 0.9)
-        const webpFile = new File([webpBlob], "image.webp", { type: "image/webp" })
-        formData.append("file", webpFile)
-
-        // 2. Convert to WebP thumbnail
-        const thumbBlob = await processImageToWebp(mediaFile, 0.8, 1000)
-        const thumbFile = new File([thumbBlob], "thumb.webp", { type: "image/webp" })
-        formData.append("thumbnailFile", thumbFile)
-      }
+      // Convert on this device, then PUT straight to R2 — nothing but JSON
+      // metadata touches the app server.
+      const media = await uploadArtworkMedia(title, mediaFile, extraImages, (done, total) =>
+        setProgress({ done, total }),
+      )
 
       const res = await fetch("/api/artworks", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...media,
+          title,
+          description,
+          date,
+          software,
+          genre,
+          isDigital,
+          isFavorite,
+          isCollab,
+          isSecret,
+          timeTaken,
+        }),
       })
 
-      if (res.ok) {
-        setUploadStatus("success")
-        // Epic celebration confetti
-        const confetti = (await import("canvas-confetti")).default
-        confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } })
-        
-        // Reset form
-        setTitle("")
-        setDescription("")
-        setTimeTaken("")
-        setMediaFile(null)
-        if (mediaPreview) {
-          URL.revokeObjectURL(mediaPreview)
-          setMediaPreview(null)
-        }
-        if (fileInputRef.current) fileInputRef.current.value = ""
-      } else {
-        const data = await res.json()
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
         setUploadStatus("error")
-        setUploadError(data.error || "Failed to upload post")
+        setUploadError(data.error || "Failed to save the post")
+        return
       }
-    } catch (err: any) {
+
+      setUploadStatus("success")
+      const confetti = (await import("canvas-confetti")).default
+      confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } })
+
+      // Reset form
+      setTitle("")
+      setDescription("")
+      setTimeTaken("")
+      setMediaFile(null)
+      setMediaPreview(null)
+      setExtraImages([])
+      if (fileInputRef.current) fileInputRef.current.value = ""
+      if (extraInputRef.current) extraInputRef.current.value = ""
+    } catch (err) {
       setUploadStatus("error")
-      setUploadError(err.message || "Failed to process media or communicate with backend")
+      setUploadError(err instanceof Error ? err.message : "Failed to process or upload the media")
     } finally {
       setIsUploading(false)
+      setProgress(null)
     }
   }
 
@@ -422,7 +294,7 @@ export default function AdminPage() {
                         <label className="text-sm font-semibold text-foreground">Software Used</label>
                         <select
                           value={software}
-                          onChange={(e) => setSoftware(e.target.value)}
+                          onChange={(e) => setSoftware(e.target.value as Software)}
                           className="bg-background border border-border rounded-lg px-4 py-3 text-foreground w-full focus:outline-none focus:ring-2 focus:ring-primary"
                         >
                           {SOFTWARE_OPTIONS.map((opt) => (
@@ -438,7 +310,7 @@ export default function AdminPage() {
                         <label className="text-sm font-semibold text-foreground">Genre</label>
                         <select
                           value={genre}
-                          onChange={(e) => setGenre(e.target.value)}
+                          onChange={(e) => setGenre(e.target.value as Genre)}
                           className="bg-background border border-border rounded-lg px-4 py-3 text-foreground w-full focus:outline-none focus:ring-2 focus:ring-primary"
                         >
                           {GENRE_OPTIONS.map((opt) => (
@@ -609,15 +481,73 @@ export default function AdminPage() {
                         </span>
                       </div>
                     )}
+
+                    {/* Additional images for the modal carousel */}
+                    <div className="w-full space-y-2 border-t border-border pt-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold">Additional Images</p>
+                          <p className="text-muted-foreground text-[10px]">
+                            Shown in the detail carousel (WIPs, close-ups, alt versions)
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-xs shrink-0"
+                          onClick={() => extraInputRef.current?.click()}
+                        >
+                          <Plus className="w-3.5 h-3.5 mr-1" />
+                          Add
+                        </Button>
+                      </div>
+
+                      <input
+                        ref={extraInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleExtraImagesChange}
+                        className="hidden"
+                      />
+
+                      {extraImages.length > 0 && (
+                        <ul className="space-y-1">
+                          {extraImages.map((file, index) => (
+                            <li
+                              key={`${file.name}-${index}`}
+                              className="flex items-center gap-2 text-xs bg-background border border-border rounded-md px-2 py-1"
+                            >
+                              <ImageIcon className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                              <span className="truncate flex-1">{file.name}</span>
+                              <span className="text-muted-foreground shrink-0">
+                                {(file.size / (1024 * 1024)).toFixed(1)} MB
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => removeExtraImage(index)}
+                                className="text-muted-foreground hover:text-destructive shrink-0"
+                                aria-label={`Remove ${file.name}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </CardContent>
 
                   <CardFooter className="bg-muted/50 p-4 border-t flex flex-col gap-3">
                     {uploadStatus === "processing" && (
                       <div className="w-full flex flex-col items-center justify-center p-3 gap-2 text-primary font-bold text-xs bg-primary/10 rounded-lg text-center leading-relaxed">
                         <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                        Converting to WebP & uploading to R2 bucket...
+                        {progress
+                          ? `Uploading to R2 — file ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
+                          : "Converting to WebP..."}
                         <span className="text-[10px] text-muted-foreground block font-normal mt-0.5">
-                          (This runs 100% locally on your browser. Please do not close the tab.)
+                          (Converted on your device and sent straight to R2. Please do not close the tab.)
                         </span>
                       </div>
                     )}

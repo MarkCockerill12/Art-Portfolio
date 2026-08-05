@@ -1,186 +1,163 @@
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { getArtworksList, saveArtworksList, uploadMediaToR2 } from "@/lib/r2";
-import { Artwork } from "@/lib/types";
+import { NextResponse } from "next/server"
+import { revalidateTag } from "next/cache"
+import { isAdminSession } from "@/lib/auth"
+import {
+  ARTWORKS_TAG,
+  deleteMediaFromR2,
+  getArtworksList,
+  mediaKeyFromUrl,
+  saveArtworksList,
+} from "@/lib/r2"
+import { GENRE_OPTIONS, SOFTWARE_OPTIONS, type Artwork, type Genre, type Software } from "@/lib/types"
 
-export async function GET() {
-  try {
-    const list = await getArtworksList();
-    return NextResponse.json(list);
-  } catch (error) {
-    console.error("GET artworks error:", error);
-    return NextResponse.json({ error: "Failed to fetch artworks list" }, { status: 500 });
-  }
+/**
+ * Metadata only — media bytes go browser -> R2 through presigned URLs from
+ * /api/uploads, so nothing here scales with file size.
+ */
+
+const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+function pickOption<T extends string>(value: unknown, options: readonly T[]): T | undefined {
+  return options.includes(value as T) ? (value as T) : undefined
 }
 
+/** Every media URL must point inside our own bucket. */
+function isOwnMedia(url: unknown): url is string {
+  return typeof url === "string" && mediaKeyFromUrl(url) !== null
+}
+
+/** Collects every media URL an artwork references, for cleanup on delete. */
+const mediaUrlsOf = (art: Artwork) => [art.image, art.thumbnail, art.videoUrl, ...(art.images ?? [])]
+
 export async function POST(request: Request) {
-  // 1. Verify Authentication
-  const cookieStore = await cookies();
-  const session = cookieStore.get("admin_session")?.value;
-  if (session !== "authenticated") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await isAdminSession())) return unauthorized()
 
   try {
-    const formData = await request.formData();
-    const title = formData.get("title") as string;
-    const description = formData.get("description") as string;
-    const date = formData.get("date") as string;
-    const software = formData.get("software") as any;
-    const genre = formData.get("genre") as any;
-    const isDigital = formData.get("isDigital") === "true";
-    const isFavorite = formData.get("isFavorite") === "true";
-    const isCollab = formData.get("isCollab") === "true";
-    const isSecret = formData.get("isSecret") === "true";
-    const timeTaken = formData.get("timeTaken") as string;
+    const body = (await request.json()) as Partial<Artwork> & { isSecret?: boolean }
 
-    const file = formData.get("file") as File;
-    if (!file) {
-      return NextResponse.json({ error: "Media file is required" }, { status: 400 });
+    const title = String(body.title ?? "").trim()
+    const description = String(body.description ?? "").trim()
+    const date = String(body.date ?? "").trim()
+
+    if (!title || !description || !date) {
+      return NextResponse.json({ error: "Title, description and date are required" }, { status: 400 })
     }
 
-    const timestamp = Date.now();
-    const baseName = sanitizeFilename(title || "untitled") + "-" + timestamp;
-
-    let imageUrl = "";
-    let thumbnailUrl = "";
-    let videoUrl = "";
-
-    const fileType = file.type;
-
-    if (fileType.startsWith("video/")) {
-      // It's a video!
-      const videoBuffer = Buffer.from(await file.arrayBuffer());
-      const videoExtension = file.name.split(".").pop() || "mp4";
-      const videoKey = `art-portfolio/art/full-size/${baseName}.${videoExtension}`;
-
-      // Upload raw video
-      const uploadedVideoUrl = await uploadMediaToR2(videoBuffer, videoKey, fileType);
-      if (!uploadedVideoUrl) {
-        return NextResponse.json({ error: "Failed to upload video to R2" }, { status: 500 });
-      }
-      videoUrl = uploadedVideoUrl;
-
-      // Extract frame preview (sent by client as previewFile)
-      const previewFile = formData.get("previewFile") as File;
-      if (previewFile) {
-        const previewBuffer = Buffer.from(await previewFile.arrayBuffer());
-        const previewKey = `art-portfolio/art/full-size/${baseName}-preview.webp`;
-        const uploadedPreviewUrl = await uploadMediaToR2(previewBuffer, previewKey, "image/webp");
-        imageUrl = uploadedPreviewUrl || "";
-      }
-
-      // Thumbnail (sent by client as thumbnailFile)
-      const thumbnailFile = formData.get("thumbnailFile") as File;
-      if (thumbnailFile) {
-        const thumbBuffer = Buffer.from(await thumbnailFile.arrayBuffer());
-        const thumbKey = `art-portfolio/art/thumbnails/${baseName}-preview_thumb.webp`;
-        const uploadedThumbUrl = await uploadMediaToR2(thumbBuffer, thumbKey, "image/webp");
-        thumbnailUrl = uploadedThumbUrl || "";
-      }
-    } else {
-      // It's an image! (Pre-converted to WebP by client)
-      const imageBuffer = Buffer.from(await file.arrayBuffer());
-      const mainKey = `art-portfolio/art/full-size/${baseName}.webp`;
-      const uploadedMainUrl = await uploadMediaToR2(imageBuffer, mainKey, "image/webp");
-      if (!uploadedMainUrl) {
-        return NextResponse.json({ error: "Failed to upload image to R2" }, { status: 500 });
-      }
-      imageUrl = uploadedMainUrl;
-
-      // Thumbnail (sent by client as thumbnailFile)
-      const thumbnailFile = formData.get("thumbnailFile") as File;
-      if (thumbnailFile) {
-        const thumbBuffer = Buffer.from(await thumbnailFile.arrayBuffer());
-        const thumbKey = `art-portfolio/art/thumbnails/${baseName}_thumb.webp`;
-        const uploadedThumbUrl = await uploadMediaToR2(thumbBuffer, thumbKey, "image/webp");
-        thumbnailUrl = uploadedThumbUrl || "";
-      }
+    if (!isOwnMedia(body.image) && !isOwnMedia(body.videoUrl)) {
+      return NextResponse.json({ error: "An uploaded image or video is required" }, { status: 400 })
     }
 
-    // Load current DB
-    const db = await getArtworksList();
+    const extraImages = (body.images ?? []).filter(isOwnMedia)
 
-    // Create new artwork item
     const newArtwork: Artwork = {
-      id: String(timestamp),
+      id: String(Date.now()),
       title,
-      image: imageUrl,
-      thumbnail: thumbnailUrl || undefined,
-      videoUrl: videoUrl || undefined,
+      image: isOwnMedia(body.image) ? body.image : "",
+      thumbnail: isOwnMedia(body.thumbnail) ? body.thumbnail : undefined,
+      videoUrl: isOwnMedia(body.videoUrl) ? body.videoUrl : undefined,
+      images: extraImages.length ? extraImages : undefined,
       description,
       date,
-      software: software || undefined,
-      genre: genre || undefined,
-      isDigital,
-      isFavorite,
-      isCollab,
-      timeTaken: timeTaken || undefined,
-    };
-
-    if (isSecret) {
-      db.secretArtwork.push(newArtwork);
-    } else {
-      db.myArtwork.push(newArtwork);
+      software: pickOption<Software>(body.software, SOFTWARE_OPTIONS),
+      genre: pickOption<Genre>(body.genre, GENRE_OPTIONS),
+      isDigital: body.isDigital === true,
+      isFavorite: body.isFavorite === true,
+      isCollab: body.isCollab === true,
+      isSecret: body.isSecret === true || undefined,
+      timeTaken: String(body.timeTaken ?? "").trim() || undefined,
     }
 
-    // Save updated DB to R2
-    const success = await saveArtworksList(db);
-    if (!success) {
-      return NextResponse.json({ error: "Failed to save updated database to R2" }, { status: 500 });
+    const db = await getArtworksList(true)
+    ;(newArtwork.isSecret ? db.secretArtwork : db.myArtwork).push(newArtwork)
+
+    if (!(await saveArtworksList(db))) {
+      return NextResponse.json({ error: "Failed to save updated database to R2" }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true, artwork: newArtwork });
-  } catch (error: any) {
-    console.error("Error creating post:", error);
-    return NextResponse.json({ error: error.message || "Failed to create post" }, { status: 500 });
+    revalidateTag(ARTWORKS_TAG, "max")
+    return NextResponse.json({ success: true, artwork: newArtwork })
+  } catch (error) {
+    console.error("Error creating post:", error)
+    const message = error instanceof Error ? error.message : "Failed to create post"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
 export async function PUT(request: Request) {
-  const cookieStore = await cookies();
-  const session = cookieStore.get("admin_session")?.value;
-  if (session !== "authenticated") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await isAdminSession())) return unauthorized()
 
   try {
-    const { updatedArtwork } = await request.json();
-    if (!updatedArtwork || !updatedArtwork.id) {
-      return NextResponse.json({ error: "Invalid artwork data" }, { status: 400 });
+    const { updatedArtwork } = (await request.json()) as { updatedArtwork?: Artwork }
+    if (!updatedArtwork?.id) {
+      return NextResponse.json({ error: "Invalid artwork data" }, { status: 400 })
     }
 
-    const db = await getArtworksList();
-
-    // Remove from both lists first to avoid duplicates
-    db.myArtwork = db.myArtwork.filter((art) => art.id !== updatedArtwork.id);
-    db.secretArtwork = db.secretArtwork.filter((art) => art.id !== updatedArtwork.id);
-
-    // Determine target list based on updated flags
-    const isSecret = updatedArtwork.isSecret === true;
-
-    if (isSecret) {
-      db.secretArtwork.push(updatedArtwork);
-    } else {
-      db.myArtwork.push(updatedArtwork);
+    const db = await getArtworksList(true)
+    const existing = [...db.myArtwork, ...db.secretArtwork].find((art) => art.id === updatedArtwork.id)
+    if (!existing) {
+      return NextResponse.json({ error: "Artwork no longer exists" }, { status: 404 })
     }
 
-    const success = await saveArtworksList(db);
-    if (!success) {
-      return NextResponse.json({ error: "Failed to save updated database to R2" }, { status: 500 });
+    // Media URLs are never taken from the request; only editable fields are merged.
+    const merged: Artwork = {
+      ...existing,
+      title: updatedArtwork.title,
+      description: updatedArtwork.description,
+      date: updatedArtwork.date,
+      software: pickOption<Software>(updatedArtwork.software, SOFTWARE_OPTIONS),
+      genre: pickOption<Genre>(updatedArtwork.genre, GENRE_OPTIONS),
+      isDigital: updatedArtwork.isDigital === true,
+      isFavorite: updatedArtwork.isFavorite === true,
+      isCollab: updatedArtwork.isCollab === true,
+      isSecret: updatedArtwork.isSecret === true || undefined,
+      timeTaken: updatedArtwork.timeTaken || undefined,
     }
 
-    return NextResponse.json({ success: true, artwork: updatedArtwork });
-  } catch (error: any) {
-    console.error("Error updating artwork:", error);
-    return NextResponse.json({ error: error.message || "Failed to update artwork" }, { status: 500 });
+    // Drop it from both lists first so a secret/public flip can't duplicate the entry.
+    db.myArtwork = db.myArtwork.filter((art) => art.id !== merged.id)
+    db.secretArtwork = db.secretArtwork.filter((art) => art.id !== merged.id)
+    ;(merged.isSecret ? db.secretArtwork : db.myArtwork).push(merged)
+
+    if (!(await saveArtworksList(db))) {
+      return NextResponse.json({ error: "Failed to save updated database to R2" }, { status: 500 })
+    }
+
+    revalidateTag(ARTWORKS_TAG, "max")
+    return NextResponse.json({ success: true, artwork: merged })
+  } catch (error) {
+    console.error("Error updating artwork:", error)
+    const message = error instanceof Error ? error.message : "Failed to update artwork"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
-function sanitizeFilename(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+export async function DELETE(request: Request) {
+  if (!(await isAdminSession())) return unauthorized()
+
+  try {
+    const { id } = (await request.json()) as { id?: string }
+    if (!id) return NextResponse.json({ error: "Artwork id is required" }, { status: 400 })
+
+    const db = await getArtworksList(true)
+    const target = [...db.myArtwork, ...db.secretArtwork].find((art) => art.id === id)
+    if (!target) return NextResponse.json({ error: "Artwork not found" }, { status: 404 })
+
+    db.myArtwork = db.myArtwork.filter((art) => art.id !== id)
+    db.secretArtwork = db.secretArtwork.filter((art) => art.id !== id)
+
+    if (!(await saveArtworksList(db))) {
+      return NextResponse.json({ error: "Failed to save updated database to R2" }, { status: 500 })
+    }
+
+    // Catalog first, then the files: a stray object is harmless, a catalog
+    // entry pointing at deleted media is not.
+    await deleteMediaFromR2(mediaUrlsOf(target))
+
+    revalidateTag(ARTWORKS_TAG, "max")
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error("Error deleting artwork:", error)
+    const message = error instanceof Error ? error.message : "Failed to delete artwork"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
