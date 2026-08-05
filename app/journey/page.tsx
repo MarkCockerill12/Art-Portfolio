@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { Navbar } from "@/components/navbar"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Gamepad2, Palette, Tv, Laptop } from "lucide-react"
+import { Gamepad2, Palette, Laptop } from "lucide-react"
 import { getArtworksList } from "@/lib/r2"
 import type { Artwork } from "@/lib/types"
 
@@ -56,16 +56,6 @@ const timelineEvents: TimelineEvent[] = [
   },
 ]
 
-const interests = [
-  { name: "2D illustration- Krita/Procreate", icon: Palette, color: "bg-orange-500" },  
-  { name: "Pixel Art- Gale", icon: Palette, color: "bg-orange-500" },  
-  { name: "Animation- Krita", icon: Laptop, color: "bg-green-500" },
-  { name: "Video Games", icon: Gamepad2, color: "bg-purple-500" },
-  { name: "Anime & Cartoons", icon: Tv, color: "bg-pink-500" },
-  { name: "Movies & Tv", icon: Tv, color: "bg-pink-500" }
-
-]
-
 const icons = { art: Palette, game: Gamepad2, laptop: Laptop } as const
 
 /** "5h 49m", "2h", "45m" -> minutes. Anything unparseable contributes nothing. */
@@ -79,37 +69,18 @@ function minutesFrom(timeTaken: string | undefined): number {
 /** Everything on this page is derived from the live catalog — nothing is hardcoded. */
 function computeStats(artworks: Artwork[]) {
   const perYear = new Map<number, number>()
-  const perSoftware = new Map<string, number>()
   let trackedMinutes = 0
-  let trackedPieces = 0
 
   for (const art of artworks) {
     const year = new Date(art.date).getFullYear()
     if (!Number.isNaN(year)) perYear.set(year, (perYear.get(year) ?? 0) + 1)
-
-    if (art.software) perSoftware.set(art.software, (perSoftware.get(art.software) ?? 0) + 1)
-
-    const minutes = minutesFrom(art.timeTaken)
-    if (minutes > 0) {
-      trackedMinutes += minutes
-      trackedPieces += 1
-    }
+    trackedMinutes += minutesFrom(art.timeTaken)
   }
-
-  const years = [...perYear.entries()].sort((a, b) => a[0] - b[0])
-  const software = [...perSoftware.entries()].sort((a, b) => b[1] - a[1])
 
   return {
     total: artworks.length,
-    favorites: artworks.filter((a) => a.isFavorite).length,
     hours: Math.round(trackedMinutes / 60),
-    trackedPieces,
-    digitalShare: artworks.length
-      ? Math.round((artworks.filter((a) => a.isDigital).length / artworks.length) * 100)
-      : 0,
-    years,
-    software,
-    peakYear: years.reduce((best, entry) => (entry[1] > best[1] ? entry : best), [0, 0]),
+    years: [...perYear.entries()].sort((a, b) => a[0] - b[0]),
   }
 }
 
@@ -117,18 +88,6 @@ export default async function JourneyPage() {
   const { myArtwork } = await getArtworksList()
   const stats = computeStats(myArtwork)
   const maxYear = Math.max(1, ...stats.years.map(([, count]) => count))
-  const maxSoftware = Math.max(1, ...stats.software.map(([, count]) => count))
-
-  const tiles = [
-    { label: "Pieces published", value: stats.total },
-    { label: "Favourites", value: stats.favorites },
-    {
-      label: "Hours logged",
-      value: stats.hours,
-      note: stats.trackedPieces ? `across ${stats.trackedPieces} timed pieces` : undefined,
-    },
-    { label: "Digital", value: `${stats.digitalShare}%`, note: "the rest is traditional" },
-  ]
 
   return (
     <div className="min-h-screen">
@@ -140,85 +99,40 @@ export default async function JourneyPage() {
           <h1 className="text-4xl md:text-5xl font-bold mb-4 text-balance">A lil bit about me:</h1>
         </div>
 
-        {/* Stats — derived live from the gallery catalog */}
+        {/* Stats — one compact row, derived live from the gallery catalog */}
         {stats.total > 0 && (
-          <div className="mb-16 max-w-4xl mx-auto">
-            <h2 className="text-2xl font-bold mb-6 text-center">Where it&apos;s got me so far:</h2>
+          <Card className="mb-12 max-w-3xl mx-auto p-4">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+              <div>
+                <p className="text-[11px] text-muted-foreground font-medium">Pieces made</p>
+                <p className="text-2xl font-semibold leading-tight">{stats.total}</p>
+              </div>
 
-            {/* KPI row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-              {tiles.map((tile) => (
-                <Card key={tile.label} className="p-4">
-                  <p className="text-xs text-muted-foreground font-medium">{tile.label}</p>
-                  <p className="text-3xl font-semibold mt-1">{tile.value}</p>
-                  {tile.note && <p className="text-[11px] text-muted-foreground mt-1">{tile.note}</p>}
-                </Card>
-              ))}
-            </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground font-medium">Hours logged</p>
+                <p className="text-2xl font-semibold leading-tight">{stats.hours}</p>
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Pieces per year — single series, so values on the caps replace the axis */}
-              <Card className="p-5">
-                <h3 className="text-sm font-bold">Pieces per year</h3>
-                <p className="text-xs text-muted-foreground mb-5">
-                  Busiest year was {stats.peakYear[0]} with {stats.peakYear[1]}
-                </p>
-                <div className="flex items-end justify-between gap-2 h-40">
+              {/* Pieces per year — one series, so the counts on the caps stand in for an axis */}
+              <div className="flex-1 min-w-[200px]">
+                <p className="text-[11px] text-muted-foreground font-medium mb-1.5">Pieces per year</p>
+                <div className="flex items-end justify-between gap-2 h-14">
                   {stats.years.map(([year, count]) => (
-                    <div key={year} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                      <span className="text-xs font-semibold tabular-nums">{count}</span>
+                    <div key={year} className="flex-1 flex flex-col items-center gap-0.5 h-full justify-end">
+                      <span className="text-[10px] font-semibold tabular-nums leading-none">{count}</span>
                       <div
-                        className="w-full max-w-[24px] bg-primary rounded-t hover:opacity-80 transition-opacity"
+                        className="w-full max-w-[18px] bg-primary rounded-t hover:opacity-80 transition-opacity"
                         style={{ height: `${(count / maxYear) * 100}%` }}
                         title={`${year}: ${count} pieces`}
                       />
-                      <span className="text-[11px] text-muted-foreground tabular-nums">{year}</span>
+                      <span className="text-[10px] text-muted-foreground tabular-nums leading-none">{year}</span>
                     </div>
                   ))}
                 </div>
-              </Card>
-
-              {/* Software split — magnitude comparison, same single hue */}
-              <Card className="p-5">
-                <h3 className="text-sm font-bold">By software</h3>
-                <p className="text-xs text-muted-foreground mb-5">What each piece was drawn in</p>
-                <ul className="space-y-2.5">
-                  {stats.software.map(([name, count]) => (
-                    <li key={name} className="grid grid-cols-[5.5rem_1fr_1.5rem] items-center gap-2">
-                      <span className="text-xs text-muted-foreground truncate">{name}</span>
-                      <div
-                        className="h-2.5 bg-primary rounded-r hover:opacity-80 transition-opacity"
-                        style={{ width: `${(count / maxSoftware) * 100}%` }}
-                        title={`${name}: ${count} pieces`}
-                      />
-                      <span className="text-xs font-semibold tabular-nums text-right">{count}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+              </div>
             </div>
-          </div>
+          </Card>
         )}
-
-        {/* Interests Section */}
-        <div className="mb-16">
-          <h2 className="text-2xl font-bold mb-6 text-center">What/how I like to draw:</h2>
-          <div className="flex flex-wrap justify-center gap-3 max-w-3xl mx-auto">
-            {interests.map((interest) => {
-              const Icon = interest.icon
-              return (
-                <Badge
-                  key={interest.name}
-                  variant="secondary"
-                  className="text-base py-2 px-4 transition-all duration-300 hover:scale-110"
-                >
-                  <Icon className="w-4 h-4 mr-2" />
-                  {interest.name}
-                </Badge>
-              )
-            })}
-          </div>
-        </div>
 
         {/* Timeline */}
         <div className="max-w-4xl mx-auto">
