@@ -1,45 +1,55 @@
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { NextResponse } from "next/server"
+import { cookies } from "next/headers"
+import {
+  ADMIN_HINT_COOKIE,
+  SESSION_COOKIE,
+  createSessionToken,
+  hintCookieOptions,
+  isAdminSession,
+  safeEqual,
+  sessionCookieOptions,
+} from "@/lib/auth"
 
 export async function POST(request: Request) {
   try {
-    const { password } = await request.json();
-    const expectedPassword = process.env.ADMIN_PASSWORD || "change-me-to-your-secret-password";
+    const { password } = await request.json()
+    const expectedPassword = process.env.ADMIN_PASSWORD
 
-    if (password === expectedPassword) {
-      const cookieStore = await cookies();
-      cookieStore.set("admin_session", "authenticated", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-        path: "/",
-        sameSite: "strict",
-      });
-      return NextResponse.json({ success: true });
+    if (!expectedPassword) {
+      return NextResponse.json(
+        { error: "Administration password is not configured on the server environment" },
+        { status: 500 },
+      )
     }
 
-    return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
-  } catch (error) {
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    if (typeof password !== "string" || !safeEqual(password, expectedPassword)) {
+      return NextResponse.json({ error: "Incorrect password" }, { status: 401 })
+    }
+
+    const cookieStore = await cookies()
+    cookieStore.set(SESSION_COOKIE, createSessionToken(), sessionCookieOptions)
+    cookieStore.set(ADMIN_HINT_COOKIE, "1", hintCookieOptions)
+    return NextResponse.json({ success: true })
+  } catch {
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const session = cookieStore.get("admin_session")?.value;
-    return NextResponse.json({ authenticated: session === "authenticated" });
-  } catch (error) {
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ authenticated: await isAdminSession() })
+  } catch {
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }
 
 export async function DELETE() {
   try {
-    const cookieStore = await cookies();
-    cookieStore.delete("admin_session");
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const cookieStore = await cookies()
+    cookieStore.delete(SESSION_COOKIE)
+    cookieStore.delete(ADMIN_HINT_COOKIE)
+    return NextResponse.json({ success: true })
+  } catch {
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }
