@@ -35,14 +35,27 @@ function getS3Client(): S3Client | null {
   return client
 }
 
-export const publicUrlFor = (key: string) => `${process.env.R2_PUBLIC_URL}/${key}`
+export const publicUrlFor = (key: string) => {
+  const rawBase = process.env.R2_PUBLIC_URL || ""
+  const baseUrl = rawBase.replace(/\/+$/, "").replace(/\/art-portfolio\/art\/?$/, "").replace(/\/art-portfolio\/?$/, "")
+  const cleanKey = key.replace(/^\/+/, "")
+  return `${baseUrl}/${cleanKey}`
+}
 
 /** Maps a public URL back to a bucket key, but only inside the media prefix. */
 export function mediaKeyFromUrl(url: string | undefined): string | null {
-  if (!url || !process.env.R2_PUBLIC_URL) return null
-  const prefix = `${process.env.R2_PUBLIC_URL}/`
-  if (!url.startsWith(prefix)) return null
-  const key = url.slice(prefix.length)
+  if (!url) return null
+  const cleanUrl = url.replace(/(art-portfolio\/art\/)+/g, "art-portfolio/art/")
+  const rawBase = process.env.R2_PUBLIC_URL || ""
+  const baseUrl = rawBase.replace(/\/+$/, "").replace(/\/art-portfolio\/art\/?$/, "").replace(/\/art-portfolio\/?$/, "")
+  const prefix = `${baseUrl}/`
+  
+  if (!cleanUrl.startsWith(prefix)) {
+    const idx = cleanUrl.indexOf("art-portfolio/art/")
+    if (idx !== -1) return cleanUrl.slice(idx)
+    return null
+  }
+  const key = cleanUrl.slice(prefix.length)
   return key.startsWith(MEDIA_PREFIX) ? key : null
 }
 
