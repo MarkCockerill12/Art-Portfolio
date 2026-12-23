@@ -3,14 +3,22 @@ import { cookies } from "next/headers"
 import {
   ADMIN_HINT_COOKIE,
   SESSION_COOKIE,
+  clientKey,
   createSessionToken,
   hintCookieOptions,
   isAdminSession,
+  isThrottled,
+  recordFail,
   safeEqual,
   sessionCookieOptions,
 } from "@/lib/auth"
 
 export async function POST(request: Request) {
+  const key = clientKey(request)
+  if (isThrottled(key)) {
+    return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 })
+  }
+
   try {
     const { password } = await request.json()
     const expectedPassword = process.env.ADMIN_PASSWORD
@@ -23,6 +31,7 @@ export async function POST(request: Request) {
     }
 
     if (typeof password !== "string" || !safeEqual(password, expectedPassword)) {
+      recordFail(key)
       return NextResponse.json({ error: "Incorrect password" }, { status: 401 })
     }
 

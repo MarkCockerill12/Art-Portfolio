@@ -73,3 +73,25 @@ export async function isAdminSession(): Promise<boolean> {
   const store = await cookies()
   return verifySessionToken(store.get(SESSION_COOKIE)?.value)
 }
+
+/** Failed-login throttle. Counted per server instance, so it slows guessing rather than stopping it. */
+const MAX_FAILS = 8
+const WINDOW_MS = 10 * 60 * 1000
+const fails = new Map<string, { count: number; resetAt: number }>()
+
+export function clientKey(request: Request): string {
+  return request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown"
+}
+
+export function isThrottled(key: string): boolean {
+  const entry = fails.get(key)
+  return Boolean(entry && entry.resetAt > Date.now() && entry.count >= MAX_FAILS)
+}
+
+export function recordFail(key: string) {
+  const now = Date.now()
+  if (fails.size > 5000) fails.clear()
+  const entry = fails.get(key)
+  if (entry && entry.resetAt > now) entry.count += 1
+  else fails.set(key, { count: 1, resetAt: now + WINDOW_MS })
+}
